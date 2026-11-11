@@ -52,37 +52,32 @@ class _OnboardingFlowView extends StatelessWidget {
           listener: (context, status) => _showError(context, status.error!),
         ),
       ],
-      // Reached only on the first step: later steps pop inside the navigator.
-      child: PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _confirmLeave(context);
+      child: FlowNavigator<AnyOnboardingStep>(
+        flow: flow,
+        // Asked on the first step, where there is nothing to go back to.
+        onExit: () => _confirmLeave(context),
+        stepBuilder: (context, type) => switch (type) {
+          Welcome() => BlocProvider<WelcomeCubit>(
+            create: (_) => GetIt.I<WelcomeCubit>(),
+            child: WelcomeView(onClose: () => _confirmLeave(context)),
+          ),
+          EnterName() => BlocProvider<EnterNameCubit>(
+            create: (_) => GetIt.I<EnterNameCubit>(),
+            child: const EnterNameView(),
+          ),
+          ChoosePasscode() => BlocProvider<ChoosePasscodeCubit>(
+            create: (_) => GetIt.I<ChoosePasscodeCubit>(),
+            child: const ChoosePasscodeView(),
+          ),
+          ConfirmPasscode() => BlocProvider<ConfirmPasscodeCubit>(
+            create: (_) => GetIt.I<ConfirmPasscodeCubit>(),
+            child: const ConfirmPasscodeView(),
+          ),
+          Summary() => BlocProvider<SummaryCubit>(
+            create: (_) => GetIt.I<SummaryCubit>(),
+            child: const SummaryView(),
+          ),
         },
-        child: FlowNavigator<AnyOnboardingStep>(
-          flow: flow,
-          stepBuilder: (context, type) => switch (type) {
-            Welcome() => BlocProvider<WelcomeCubit>(
-              create: (_) => GetIt.I<WelcomeCubit>(),
-              child: WelcomeView(onClose: () => _confirmLeave(context)),
-            ),
-            EnterName() => BlocProvider<EnterNameCubit>(
-              create: (_) => GetIt.I<EnterNameCubit>(),
-              child: const EnterNameView(),
-            ),
-            ChoosePasscode() => BlocProvider<ChoosePasscodeCubit>(
-              create: (_) => GetIt.I<ChoosePasscodeCubit>(),
-              child: const ChoosePasscodeView(),
-            ),
-            ConfirmPasscode() => BlocProvider<ConfirmPasscodeCubit>(
-              create: (_) => GetIt.I<ConfirmPasscodeCubit>(),
-              child: const ConfirmPasscodeView(),
-            ),
-            Summary() => BlocProvider<SummaryCubit>(
-              create: (_) => GetIt.I<SummaryCubit>(),
-              child: const SummaryView(),
-            ),
-          },
-        ),
       ),
     );
   }

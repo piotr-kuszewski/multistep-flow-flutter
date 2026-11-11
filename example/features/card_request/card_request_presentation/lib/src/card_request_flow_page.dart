@@ -54,41 +54,36 @@ class _CardRequestFlowView extends StatelessWidget {
           listener: (context, status) => _showError(context, status.error!),
         ),
       ],
-      // Reached only on the first step: later steps pop inside the navigator.
-      child: PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _confirmLeave(context);
+      child: FlowNavigator<AnyCardRequestStep>(
+        flow: flow,
+        // Asked on the first step, where there is nothing to go back to.
+        onExit: () => _confirmLeave(context),
+        // Going back is local; the backend learns about it on Continue.
+        onBack: driver.back,
+        notStartedBuilder: (context) =>
+            _NotStarted(onClose: () => _confirmLeave(context)),
+        stepBuilder: (context, type) => switch (type) {
+          SelectCard() => BlocProvider<SelectCardCubit>(
+            create: (_) => GetIt.I<SelectCardCubit>(),
+            child: SelectCardView(onClose: () => _confirmLeave(context)),
+          ),
+          PersonalData() => BlocProvider<PersonalDataCubit>(
+            create: (_) => GetIt.I<PersonalDataCubit>(),
+            child: const PersonalDataView(),
+          ),
+          EmploymentDetails() => BlocProvider<EmploymentCubit>(
+            create: (_) => GetIt.I<EmploymentCubit>(),
+            child: const EmploymentView(),
+          ),
+          ReviewTerms() => BlocProvider<ReviewTermsCubit>(
+            create: (_) => GetIt.I<ReviewTermsCubit>(),
+            child: const ReviewTermsView(),
+          ),
+          Decision() => BlocProvider<DecisionCubit>(
+            create: (_) => GetIt.I<DecisionCubit>(),
+            child: const DecisionView(),
+          ),
         },
-        child: FlowNavigator<AnyCardRequestStep>(
-          flow: flow,
-          // Going back is local; the backend learns about it on Continue.
-          onBack: driver.back,
-          notStartedBuilder: (context) =>
-              _NotStarted(onClose: () => _confirmLeave(context)),
-          stepBuilder: (context, type) => switch (type) {
-            SelectCard() => BlocProvider<SelectCardCubit>(
-              create: (_) => GetIt.I<SelectCardCubit>(),
-              child: SelectCardView(onClose: () => _confirmLeave(context)),
-            ),
-            PersonalData() => BlocProvider<PersonalDataCubit>(
-              create: (_) => GetIt.I<PersonalDataCubit>(),
-              child: const PersonalDataView(),
-            ),
-            EmploymentDetails() => BlocProvider<EmploymentCubit>(
-              create: (_) => GetIt.I<EmploymentCubit>(),
-              child: const EmploymentView(),
-            ),
-            ReviewTerms() => BlocProvider<ReviewTermsCubit>(
-              create: (_) => GetIt.I<ReviewTermsCubit>(),
-              child: const ReviewTermsView(),
-            ),
-            Decision() => BlocProvider<DecisionCubit>(
-              create: (_) => GetIt.I<DecisionCubit>(),
-              child: const DecisionView(),
-            ),
-          },
-        ),
       ),
     );
   }

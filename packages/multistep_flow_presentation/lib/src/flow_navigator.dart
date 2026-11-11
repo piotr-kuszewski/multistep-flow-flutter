@@ -29,8 +29,15 @@ typedef FlowPageBuilder<T extends AnyStepType> = Page<Object?> Function(
 ///   and then follows whatever the flow decided: if the flow did not go back,
 ///   the popped screen comes back.
 /// - While an action is in progress the user cannot pop.
-/// - On the first step the pop is not handled here, so it reaches the
-///   enclosing navigator (for example the go_router route hosting the flow).
+/// - On the first step (and while the flow is not started) there is nothing
+///   to go back to. Without [onExit] the pop reaches the enclosing navigator
+///   (for example the go_router route hosting the flow) and the screen is
+///   left. With [onExit] the pop is blocked and [onExit] runs instead, so you
+///   can ask for confirmation and cancel the flow.
+///
+/// Do not wrap this widget in your own `PopScope` for that purpose: every
+/// `PopScope` of a route is notified of a system back, also when the back was
+/// consumed by going one step back.
 ///
 /// A flow created with `historyEnabled: false` has a single page that is
 /// replaced on every step change.
@@ -44,6 +51,7 @@ class FlowNavigator<T extends AnyStepType> extends StatefulWidget {
     required this.flow,
     required this.stepBuilder,
     this.onBack,
+    this.onExit,
     this.pageBuilder,
     this.notStartedBuilder,
     this.observers = const [],
@@ -56,6 +64,11 @@ class FlowNavigator<T extends AnyStepType> extends StatefulWidget {
   /// in the flow locally. For a backend-driven flow pass
   /// `RemoteFlowDriver.back`.
   final FutureOr<void> Function()? onBack;
+
+  /// Runs when the user tries to leave on the first step or before the flow
+  /// started (system back or back swipe). When set, leaving is blocked and
+  /// this callback decides what happens.
+  final VoidCallback? onExit;
 
   /// Defaults to a [MaterialPage].
   final FlowPageBuilder<T>? pageBuilder;
@@ -151,31 +164,44 @@ class _FlowNavigatorState<T extends AnyStepType>
 
   @override
   Widget build(BuildContext context) {
+    // One PopScope decides what a system back means, so that going one step
+    // back and leaving the flow can never both happen for the same gesture.
+    return PopScope<Object?>(
+      canPop: _stack.length <= 1 && widget.onExit == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_stack.length > 1) {
+          _navigatorKey.currentState?.maybePop();
+        } else {
+          widget.onExit?.call();
+        }
+      },
+      child: _buildContent(context),
+    );
+  }
+
+  Widget _buildContent(BuildContext context) {
     if (_stack.isEmpty) {
       return widget.notStartedBuilder?.call(context) ?? const SizedBox.shrink();
     }
     final canPop = !_busy;
     final pageBuilder = widget.pageBuilder ?? _materialPage;
-    return NavigatorPopHandler<Object?>(
-      enabled: _stack.length > 1,
-      onPopWithResult: (_) => _navigatorKey.currentState?.maybePop(),
-      child: Navigator(
-        key: _navigatorKey,
-        observers: widget.observers,
-        onDidRemovePage: _onDidRemovePage,
-        pages: [
-          for (final (index, stepType) in _stack.indexed)
-            pageBuilder(
-              context,
-              stepType,
-              _keyOf(index),
-              canPop,
-              Builder(
-                builder: (context) => widget.stepBuilder(context, stepType),
-              ),
+    return Navigator(
+      key: _navigatorKey,
+      observers: widget.observers,
+      onDidRemovePage: _onDidRemovePage,
+      pages: [
+        for (final (index, stepType) in _stack.indexed)
+          pageBuilder(
+            context,
+            stepType,
+            _keyOf(index),
+            canPop,
+            Builder(
+              builder: (context) => widget.stepBuilder(context, stepType),
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 
