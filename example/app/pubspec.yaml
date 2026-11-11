@@ -1,0 +1,34 @@
+name: example_app
+description: "Example app for multistep_flow."
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.8.0
+  flutter: ">=3.27.0"
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  go_router: ^18.1.4
+  get_it: ^9.2.0
+  multistep_flow_domain: ^0.1.0
+  multistep_flow_data: ^0.1.0
+  multistep_flow_presentation: ^0.1.0
+  onboarding_domain: ^0.1.0
+  onboarding_data: ^0.1.0
+  onboarding_presentation: ^0.1.0
+  card_request_domain: ^0.1.0
+  card_request_data: ^0.1.0
+  card_request_presentation: ^0.1.0
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

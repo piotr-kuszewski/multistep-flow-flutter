@@ -1,0 +1,23 @@
+name: multistep_flow_presentation
+description: >-
+  Presentation layer for multistep flows: a navigator whose back stack always
+  mirrors the history of a flow, and base cubits for step screens.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
+  flutter: ">=3.27.0"
+
+resolution: workspace
+
+dependencies:
+  bloc: ^9.0.0
+  flutter:
+    sdk: flutter
+  multistep_flow_domain: ^0.1.0
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+  flutter_test:
+    sdk: flutter

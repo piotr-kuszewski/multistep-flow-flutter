@@ -1,0 +1,17 @@
+name: multistep_flow_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
+
+workspace:
+  - packages/multistep_flow_domain
+  - packages/multistep_flow_data
+  - packages/multistep_flow_presentation
+  - example/app
+  - example/features/onboarding/onboarding_domain
+  - example/features/onboarding/onboarding_data
+  - example/features/onboarding/onboarding_presentation
+  - example/features/card_request/card_request_domain
+  - example/features/card_request/card_request_data
+  - example/features/card_request/card_request_presentation

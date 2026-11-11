@@ -1,0 +1,24 @@
+name: card_request_presentation
+description: card_request_presentation (part of the multistep_flow example).
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.8.0
+  flutter: ">=3.27.0"
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  card_request_domain: ^0.1.0
+  multistep_flow_domain: ^0.1.0
+  multistep_flow_presentation: ^0.1.0
+  flutter_bloc: ^9.1.1
+  get_it: ^9.2.0
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+  flutter_test:
+    sdk: flutter

@@ -1,0 +1,18 @@
+name: card_request_data
+description: card_request_data (part of the multistep_flow example).
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.8.0
+
+resolution: workspace
+
+dependencies:
+  card_request_domain: ^0.1.0
+  multistep_flow_domain: ^0.1.0
+  multistep_flow_data: ^0.1.0
+
+dev_dependencies:
+  lints: ^5.0.0
+  test: ^1.25.0
