@@ -21,6 +21,8 @@ its `data` package on the data package, and so on.
 | `packages/multistep_flow_presentation` | presentation, Flutter | `FlowNavigator` (back stack mirrors the flow history), event-based base blocs `FlowStepBloc` and `FlowStatusBloc`, `FlowStepBuilder`. |
 | `example/` | | App with one local flow and one backend-driven flow: `domain` / `data` / `presentation` packages per feature, use cases, BLoC, get_it scopes, go_router, dart_mappable DTOs, retrofit + dio. |
 
+App developers: [docs/IMPLEMENTING_A_FLOW.md](docs/IMPLEMENTING_A_FLOW.md)
+walks through one flow layer by layer.
 Backend teams: see [docs/BACKEND_GUIDE.md](docs/BACKEND_GUIDE.md).
 
 ## Using it from another repository
