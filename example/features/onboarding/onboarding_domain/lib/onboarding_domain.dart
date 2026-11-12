@@ -8,4 +8,5 @@ export 'src/onboarding_result.dart';
 export 'src/onboarding_steps.dart';
 export 'src/onboarding_validators.dart';
 export 'src/profile_repository.dart';
+export 'src/step_use_cases.dart';
 export 'src/use_cases.dart';

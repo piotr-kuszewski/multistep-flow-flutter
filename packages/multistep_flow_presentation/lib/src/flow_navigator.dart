@@ -46,24 +46,47 @@ typedef FlowPageBuilder<T extends AnyStepType> = Page<Object?> Function(
 /// should read its own step, for example with `FlowStepBuilder` or a BLoC
 /// subscribed to `flow.steps(type)`.
 class FlowNavigator<T extends AnyStepType> extends StatefulWidget {
-  const FlowNavigator({
+  /// Mirrors [flow] directly. The simplest way to use the navigator.
+  ///
+  /// [onBack] defaults to going one step back in the flow locally. For a
+  /// backend-driven flow pass `RemoteFlowDriver.back`.
+  FlowNavigator({
     super.key,
-    required this.flow,
+    required MultiStepFlow<T> flow,
     required this.stepBuilder,
-    this.onBack,
+    FutureOr<void> Function()? onBack,
     this.onExit,
     this.pageBuilder,
     this.notStartedBuilder,
     this.observers = const [],
-  });
+  })  : navigation = ObserveFlowNavigation<T>(flow),
+        onBack = onBack ?? GoBackInFlow<T>(flow).call,
+        _source = flow;
 
-  final MultiStepFlow<T> flow;
+  /// Mirrors a flow through use cases, for apps whose presentation layer
+  /// must not see the flow itself.
+  const FlowNavigator.useCases({
+    super.key,
+    required this.navigation,
+    required this.onBack,
+    required this.stepBuilder,
+    this.onExit,
+    this.pageBuilder,
+    this.notStartedBuilder,
+    this.observers = const [],
+  }) : _source = navigation;
+
+  /// Tells which steps to show.
+  final ObserveFlowNavigation<T> navigation;
+
+  /// Identifies what is mirrored, to resubscribe only when it changes.
+  final Object _source;
+
   final FlowStepWidgetBuilder<T> stepBuilder;
 
-  /// Runs when the user pops the top page. Defaults to going one step back
-  /// in the flow locally. For a backend-driven flow pass
-  /// `RemoteFlowDriver.back`.
-  final FutureOr<void> Function()? onBack;
+  /// Runs when the user pops the top page (system back, back swipe, app bar
+  /// back button).
+  final FutureOr<void> Function() onBack;
 
   /// Runs when the user tries to leave on the first step or before the flow
   /// started (system back or back swipe). When set, leaving is blocked and
@@ -85,7 +108,7 @@ class FlowNavigator<T extends AnyStepType> extends StatefulWidget {
 class _FlowNavigatorState<T extends AnyStepType>
     extends State<FlowNavigator<T>> {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
-  StreamSubscription<FlowState<T>?>? _subscription;
+  StreamSubscription<FlowNavigationState<T>>? _subscription;
 
   /// The step types shown as pages, bottom first.
   List<T> _stack = const [];
@@ -100,7 +123,7 @@ class _FlowNavigatorState<T extends AnyStepType>
   @override
   void didUpdateWidget(FlowNavigator<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.flow != widget.flow) {
+    if (oldWidget._source != widget._source) {
       _subscription?.cancel();
       _subscribe();
     }
@@ -113,25 +136,17 @@ class _FlowNavigatorState<T extends AnyStepType>
   }
 
   void _subscribe() {
-    _apply(widget.flow.stateOrNull);
-    _subscription = widget.flow.stateChanges.listen((_) {
+    _apply(widget.navigation.current);
+    _subscription = widget.navigation().listen((_) {
       // Always read the latest state: events are delivered asynchronously
       // and an older one must not undo an optimistic pop.
-      if (mounted) setState(() => _apply(widget.flow.stateOrNull));
+      if (mounted) setState(() => _apply(widget.navigation.current));
     });
   }
 
-  void _apply(FlowState<T>? state) {
-    if (state == null) {
-      _stack = const [];
-      _busy = false;
-      return;
-    }
-    final stack = widget.flow.historyEnabled
-        ? [for (final step in state.history) step.type as T]
-        : [state.currentType];
-    if (!_sameStack(stack, _stack)) _stack = stack;
-    _busy = state.isAnyOperationInProgress;
+  void _apply(FlowNavigationState<T> state) {
+    if (!_sameStack(state.stack, _stack)) _stack = state.stack;
+    _busy = state.isBusy;
   }
 
   static bool _sameStack(List<Object?> a, List<Object?> b) {
@@ -150,16 +165,9 @@ class _FlowNavigatorState<T extends AnyStepType>
 
     // The user popped the top page: show the previous screen right away...
     setState(() => _stack = _stack.sublist(0, _stack.length - 1));
-    final onBack = widget.onBack;
-    if (onBack != null) {
-      await onBack();
-    } else {
-      await widget.flow.run((scope) async {
-        if (scope.state.canGoBack) scope.goBack();
-      }, name: 'GoBack');
-    }
+    await widget.onBack();
     // ...then follow what the flow actually did.
-    if (mounted) setState(() => _apply(widget.flow.stateOrNull));
+    if (mounted) setState(() => _apply(widget.navigation.current));
   }
 
   @override

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:multistep_flow_presentation/multistep_flow_presentation.dart';
+import 'package:multistep_flow_domain/multistep_flow_domain.dart';
 
-import '../step_cubits.dart';
+import '../step_blocs.dart';
 import '../widgets/busy_button.dart';
 import '../widgets/step_scaffold.dart';
 
@@ -14,7 +14,7 @@ class WelcomeView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      BlocBuilder<WelcomeCubit, FlowStepState<void, void, void>>(
+      BlocBuilder<WelcomeBloc, StepSnapshot<void, void, void>>(
         builder: (context, state) => StepScaffold(
           title: 'Welcome',
           onClose: onClose,
@@ -42,7 +42,8 @@ class WelcomeView extends StatelessWidget {
           action: BusyButton(
             label: 'Get started',
             busy: state.isBusy,
-            onPressed: context.read<WelcomeCubit>().getStarted,
+            onPressed: () =>
+                context.read<WelcomeBloc>().add(const GetStartedPressed()),
           ),
         ),
       );

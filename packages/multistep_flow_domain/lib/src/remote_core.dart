@@ -155,7 +155,11 @@ class RemoteFlowDriver<T extends AnyStepType> {
   /// A gateway error becomes an `ActionFailed` result and is stored in the
   /// flow state; `flow.retry()` sends the same request again with the same
   /// transaction id.
-  Future<ActionResult> submit({String command = next}) =>
+  ///
+  /// Pass the step type of the screen that submits as [onlyFrom]: if the
+  /// flow has moved to another step meanwhile (a late tap), nothing is sent
+  /// and the result is `ActionRejected`.
+  Future<ActionResult> submit({String command = next, AnyStepType? onlyFrom}) =>
       flow.perform(FlowAction<T>.inline(
         (scope) async {
           final step = scope.state.currentStep;
@@ -171,6 +175,7 @@ class RemoteFlowDriver<T extends AnyStepType> {
           _apply(scope, snapshot);
         },
         name: 'RemoteSubmit($command)',
+        supportedSteps: onlyFrom == null ? null : {onlyFrom},
       ));
 
   /// Goes back one step.

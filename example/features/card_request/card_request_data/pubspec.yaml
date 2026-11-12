@@ -12,7 +12,13 @@ dependencies:
   card_request_domain: ^0.1.0
   multistep_flow_domain: ^0.1.0
   multistep_flow_data: ^0.1.0
+  dio: ^5.9.0
+  retrofit: ^4.9.0
+  dart_mappable: ^4.6.0
 
 dev_dependencies:
+  build_runner: ^2.4.15
+  dart_mappable_builder: ^4.6.0
+  retrofit_generator: ^10.0.0
   lints: ^5.0.0
   test: ^1.25.0

@@ -9,7 +9,7 @@ import 'app_config.dart';
 const String onboardingScopeName = 'onboarding';
 
 /// Registers one onboarding run: the flow, the repository, the use cases and
-/// the cubit factories. Dropping the scope clears the flow.
+/// the bloc factories. Dropping the scope clears the flow.
 void registerOnboardingScope(GetIt getIt) {
   getIt
     ..registerLazySingleton<OnboardingFlow>(
@@ -19,20 +19,71 @@ void registerOnboardingScope(GetIt getIt) {
     ..registerLazySingleton<ProfileRepository>(
       () => InMemoryProfileRepository(delay: getIt<AppConfig>().profileDelay),
     )
+    // Flow-wide use cases.
     ..registerLazySingleton<StartOnboarding>(() => StartOnboarding(getIt()))
     ..registerLazySingleton<ContinueOnboarding>(
-      () => ContinueOnboarding(getIt()),
+      () => ContinueOnboarding(getIt(), getIt()),
     )
-    ..registerFactory<OnboardingFlowCubit>(
-      () => OnboardingFlowCubit(getIt(), getIt()),
+    ..registerLazySingleton<GoBackInOnboarding>(
+      () => GoBackInOnboarding(getIt()),
     )
-    ..registerFactory<WelcomeCubit>(() => WelcomeCubit(getIt(), getIt()))
-    ..registerFactory<EnterNameCubit>(() => EnterNameCubit(getIt(), getIt()))
-    ..registerFactory<ChoosePasscodeCubit>(
-      () => ChoosePasscodeCubit(getIt(), getIt()),
+    ..registerLazySingleton<CancelOnboarding>(() => CancelOnboarding(getIt()))
+    ..registerLazySingleton<ObserveOnboardingStatus>(
+      () => ObserveOnboardingStatus(getIt()),
     )
-    ..registerFactory<ConfirmPasscodeCubit>(
-      () => ConfirmPasscodeCubit(getIt(), getIt()),
+    ..registerLazySingleton<ObserveOnboardingNavigation>(
+      () => ObserveOnboardingNavigation(getIt()),
     )
-    ..registerFactory<SummaryCubit>(() => SummaryCubit(getIt(), getIt()));
+    ..registerLazySingleton<RetryOnboardingAction>(
+      () => RetryOnboardingAction(getIt()),
+    )
+    ..registerLazySingleton<DismissOnboardingError>(
+      () => DismissOnboardingError(getIt()),
+    )
+    // Step use cases.
+    ..registerLazySingleton<ObserveWelcome>(() => ObserveWelcome(getIt()))
+    ..registerLazySingleton<ObserveEnterName>(() => ObserveEnterName(getIt()))
+    ..registerLazySingleton<UpdateEnterNameInput>(
+      () => UpdateEnterNameInput(getIt()),
+    )
+    ..registerLazySingleton<ObserveChoosePasscode>(
+      () => ObserveChoosePasscode(getIt()),
+    )
+    ..registerLazySingleton<UpdateChoosePasscodeInput>(
+      () => UpdateChoosePasscodeInput(getIt()),
+    )
+    ..registerLazySingleton<ObserveConfirmPasscode>(
+      () => ObserveConfirmPasscode(getIt()),
+    )
+    ..registerLazySingleton<UpdateConfirmPasscodeInput>(
+      () => UpdateConfirmPasscodeInput(getIt()),
+    )
+    ..registerLazySingleton<ObserveSummary>(() => ObserveSummary(getIt()))
+    // Blocs.
+    ..registerFactory<OnboardingBloc>(
+      () => OnboardingBloc(
+        observe: getIt(),
+        start: getIt(),
+        retry: getIt(),
+        dismissError: getIt(),
+        cancel: getIt(),
+      ),
+    )
+    ..registerFactory<WelcomeBloc>(
+      () => WelcomeBloc(observe: getIt(), next: getIt()),
+    )
+    ..registerFactory<EnterNameBloc>(
+      () => EnterNameBloc(observe: getIt(), update: getIt(), next: getIt()),
+    )
+    ..registerFactory<ChoosePasscodeBloc>(
+      () =>
+          ChoosePasscodeBloc(observe: getIt(), update: getIt(), next: getIt()),
+    )
+    ..registerFactory<ConfirmPasscodeBloc>(
+      () =>
+          ConfirmPasscodeBloc(observe: getIt(), update: getIt(), next: getIt()),
+    )
+    ..registerFactory<SummaryBloc>(
+      () => SummaryBloc(observe: getIt(), next: getIt()),
+    );
 }

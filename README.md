@@ -16,10 +16,10 @@ its `data` package on the data package, and so on.
 
 | Package | Layer | What it is |
 |---|---|---|
-| `packages/multistep_flow_domain` | domain, pure Dart | The engine: steps, flow, actions, validators. Plus the contracts for backend-driven flows (`RemoteFlowGateway`, `RemoteFlowDriver`). No third-party runtime dependencies. |
+| `packages/multistep_flow_domain` | domain, pure Dart | The engine: steps, flow, actions, validators. Generic use cases to hide a flow from presentation. The contracts for backend-driven flows (`RemoteFlowGateway`, `RemoteFlowDriver`). No third-party runtime dependencies. |
 | `packages/multistep_flow_data` | data, pure Dart | The JSON side of the reference backend contract: response envelope, `StepCodec`, `FlowTransport`, `JsonRemoteFlowGateway`. |
-| `packages/multistep_flow_presentation` | presentation, Flutter | `FlowNavigator` (back stack mirrors the flow history), base cubits `FlowStepCubit` and `FlowStatusCubit`, `FlowStepBuilder`. |
-| `example/` | | App with one local flow and one backend-driven flow: get_it scopes, BLoC, go_router, `domain` / `data` / `presentation` packages per feature. |
+| `packages/multistep_flow_presentation` | presentation, Flutter | `FlowNavigator` (back stack mirrors the flow history), event-based base blocs `FlowStepBloc` and `FlowStatusBloc`, `FlowStepBuilder`. |
+| `example/` | | App with one local flow and one backend-driven flow: `domain` / `data` / `presentation` packages per feature, use cases, BLoC, get_it scopes, go_router, dart_mappable DTOs, retrofit + dio. |
 
 Backend teams: see [docs/BACKEND_GUIDE.md](docs/BACKEND_GUIDE.md).
 
@@ -143,12 +143,84 @@ sends the same request with the same transaction id.
 For an API that does not follow the reference contract, implement
 `RemoteFlowGateway` yourself and keep using `RemoteFlowDriver`.
 
-## Presentation
+## Use cases: keeping the flow out of presentation
+
+The domain package has generic use cases over a flow. A feature binds them to
+its flow and step types in its own domain package, so presentation code never
+sees `MultiStepFlow` or `RemoteFlowDriver`:
 
 ```dart
-FlowNavigator<AnyLoginStep>(
-  flow: flow,
-  onBack: driver.back, // omit for a local flow
+// feature domain
+class ObserveUsername extends ObserveStep<void, String, void> {
+  ObserveUsername(LoginFlow flow) : super(flow, const CollectUsername());
+}
+
+class UpdateUsername extends UpdateStepInput<void, String, void> {
+  UpdateUsername(LoginFlow flow) : super(flow, const CollectUsername());
+}
+
+class SubmitLoginStep {
+  SubmitLoginStep(this._driver);
+  final RemoteFlowDriver<AnyLoginStep> _driver;
+
+  // `onlyFrom` rejects a late tap that arrives after the flow moved on.
+  Future<ActionResult> call(AnyLoginStep from) =>
+      _driver.submit(onlyFrom: from);
+}
+```
+
+Available: `ObserveStep`, `UpdateStepInput`, `ObserveFlowStatus`,
+`RetryFlowAction`, `DismissFlowError`, `ObserveFlowNavigation`,
+`GoBackInFlow`.
+
+## Presentation
+
+One bloc per step screen. Its state is a `StepSnapshot` with `userInput`,
+`validationResult`, `payload`, `isBusy` and `isEnabled`:
+
+```dart
+sealed class UsernameEvent extends FlowStepEvent {
+  const UsernameEvent();
+}
+
+final class UsernameChanged extends UsernameEvent {
+  const UsernameChanged(this.value);
+  final String value;
+}
+
+final class UsernameContinuePressed extends UsernameEvent {
+  const UsernameContinuePressed();
+}
+
+class UsernameBloc extends FlowStepBloc<void, String, void> {
+  UsernameBloc({
+    required ObserveUsername observe,
+    required UpdateUsername update,
+    required SubmitLoginStep submit,
+  }) : super(observe) {
+    on<UsernameChanged>((event, _) => update((_) => event.value));
+    on<UsernameContinuePressed>((_, _) => submit(const CollectUsername()));
+  }
+}
+```
+
+One `FlowStatusBloc` per flow screen starts the flow and mirrors its status:
+`isStarting` / `startError` (for a start that needs a backend call), `isBusy`,
+`error`, `outcome`. It handles `FlowStartRequested`, `FlowRetryRequested`
+(repeats a failed start or a failed action) and `FlowErrorDismissed`; extend
+it for the flow's own events, such as leaving.
+
+A failed backend call arrives as `ActionError.error` of type
+`RemoteFlowException` (domain layer) with the backend's `code`, so screens can
+choose a message without depending on the data layer.
+
+The navigator:
+
+```dart
+FlowNavigator<AnyLoginStep>.useCases(
+  navigation: observeLoginNavigation, // extends ObserveFlowNavigation
+  onBack: goBackInLogin.call,         // driver.back, or GoBackInFlow
+  onExit: confirmLeaving,             // first step: nothing to go back to
   stepBuilder: (context, type) => switch (type) {
     CollectUsername() => const UsernameScreen(),
     CollectPassword() => const PasswordScreen(),
@@ -158,35 +230,12 @@ FlowNavigator<AnyLoginStep>(
 
 Each history entry is a page. System back, back swipe and the app bar back
 button run `onBack`. Popping is blocked while an action runs. On the first
-step the pop reaches the enclosing navigator (for example the go_router route
-that hosts the flow).
+step `onExit` runs instead; without it the pop reaches the enclosing navigator
+(for example the go_router route that hosts the flow). Do not wrap the
+navigator in your own `PopScope`.
 
-One cubit per step screen:
-
-```dart
-class UsernameCubit extends FlowStepCubit<void, String, void> {
-  UsernameCubit(this._driver)
-      : super(flow: _driver.flow, type: const CollectUsername());
-
-  final RemoteFlowDriver<AnyLoginStep> _driver;
-
-  void usernameChanged(String value) => updateInput((_) => value);
-  Future<void> continuePressed() => act(_driver.submit);
-}
-```
-
-Its state has `userInput`, `validationResult`, `payload`, `isBusy` and
-`isEnabled`. `act` ignores taps while an action runs or after the flow moved
-on.
-
-One `FlowStatusCubit` per flow screen gives the flow-wide status: `isBusy`,
-`error`, `outcome`, and `isStarting` / `startError` for a start that needs a
-backend call (`cubit.start(driver.start)`). `retry()` repeats a failed start
-or a failed action; `dismissError()` clears the error.
-
-A failed backend call arrives as `ActionError.error` of type
-`RemoteFlowException` (domain layer) with the backend's `code`, so screens can
-choose a message without depending on the data layer.
+For a quick start without use cases, `FlowNavigator(flow: flow, ...)` and
+`FlowStepBuilder` take the flow directly.
 
 ## Differences from the Kotlin library
 

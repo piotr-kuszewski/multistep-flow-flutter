@@ -1,14 +1,39 @@
 import 'dart:convert';
 
-import 'package:multistep_flow_data/multistep_flow_data.dart';
+import 'package:multistep_flow_data/multistep_flow_data.dart' show JsonMap;
+
+/// A failed call as the guide's error table describes it: the HTTP [status]
+/// and the body `{code, message, retryable}`.
+class BackendError implements Exception {
+  const BackendError(
+    this.code,
+    this.message, {
+    required this.retryable,
+    required this.status,
+  });
+
+  final String code;
+  final String message;
+  final bool retryable;
+  final int status;
+
+  JsonMap toJson() => {
+    'code': code,
+    'message': message,
+    'retryable': retryable,
+  };
+
+  @override
+  String toString() => 'BackendError($status $code: $message)';
+}
 
 /// An in-memory server for the card request flow.
 ///
 /// It speaks the JSON of `docs/BACKEND_GUIDE.md` (see `BACKEND_CONTRACT.md`
 /// for what is specific to this flow) and owns the state machine. Every
 /// method takes the JSON body of a request and returns the response
-/// envelope; failures are thrown as [FlowTransportException] with the codes
-/// of the guide.
+/// envelope; failures are thrown as [BackendError] with the codes and HTTP
+/// statuses of the guide. `FakeCardRequestHttpAdapter` puts it behind HTTP.
 class FakeCardRequestBackend {
   FakeCardRequestBackend({this.latency = const Duration(milliseconds: 500)});
 
@@ -195,11 +220,21 @@ class FakeCardRequestBackend {
 
   static Object? _field(Object? json, String key) => (json as JsonMap?)?[key];
 
-  static FlowTransportException _failure(
-    String code,
-    String message, {
-    bool retryable = false,
-  }) => FlowTransportException(message, code: code, retryable: retryable);
+  static BackendError _failure(String code, String message) => BackendError(
+    code,
+    message,
+    retryable: _statusAndRetry[code]!.$2,
+    status: _statusAndRetry[code]!.$1,
+  );
+
+  /// The error table of `docs/BACKEND_GUIDE.md`: status and retryable.
+  static const Map<String, (int, bool)> _statusAndRetry = {
+    'FLOW_NOT_FOUND': (404, false),
+    'STEP_NOT_FOUND': (409, false),
+    'STEP_TYPE_MISMATCH': (409, false),
+    'UNKNOWN_COMMAND': (400, false),
+    'TEMPORARY_FAILURE': (503, true),
+  };
 
   _Flow _requireFlow(String flowId) =>
       _flows[flowId] ??
@@ -221,7 +256,6 @@ class FakeCardRequestBackend {
       throw _failure(
         'TEMPORARY_FAILURE',
         'The service is temporarily unavailable.',
-        retryable: true,
       );
     }
     final transactionId = body['transactionId'];

@@ -1,9 +1,9 @@
 import 'package:card_request_domain/card_request_domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:multistep_flow_presentation/multistep_flow_presentation.dart';
+import 'package:multistep_flow_domain/multistep_flow_domain.dart';
 
-import '../step_cubits.dart';
+import '../step_blocs.dart';
 import '../widgets/busy_button.dart';
 import '../widgets/money.dart';
 import '../widgets/step_scaffold.dart';
@@ -14,7 +14,7 @@ class DecisionView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      BlocBuilder<DecisionCubit, FlowStepState<CardDecision, void, void>>(
+      BlocBuilder<DecisionBloc, StepSnapshot<CardDecision, void, void>>(
         builder: (context, state) {
           final decision = state.payload;
           final scheme = Theme.of(context).colorScheme;
@@ -46,7 +46,8 @@ class DecisionView extends StatelessWidget {
             action: BusyButton(
               label: 'Done',
               busy: state.isBusy,
-              onPressed: context.read<DecisionCubit>().done,
+              onPressed: () =>
+                  context.read<DecisionBloc>().add(const DonePressed()),
             ),
           );
         },

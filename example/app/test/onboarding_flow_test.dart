@@ -5,7 +5,7 @@ import 'package:get_it/get_it.dart';
 import 'test_harness.dart';
 
 void main() {
-  testWidgets('onboarding is completed through the UI', (tester) async {
+  testApp('onboarding is completed through the UI', (tester) async {
     await pumpApp(tester);
     expect(find.byKey(const Key('last-outcome')), findsOneWidget);
 
@@ -51,7 +51,7 @@ void main() {
     expect(GetIt.I.hasScope('onboarding'), isFalse);
   });
 
-  testWidgets('a failed save is retried from the snack bar', (tester) async {
+  testApp('a failed save is retried from the snack bar', (tester) async {
     await pumpApp(tester);
     await tapKey(tester, 'start-onboarding');
     await tapText(tester, 'Get started');
@@ -70,7 +70,7 @@ void main() {
     expect(find.text('Could not save the profile.'), findsNothing);
   });
 
-  testWidgets('going back keeps what was typed', (tester) async {
+  testApp('going back keeps what was typed', (tester) async {
     await pumpApp(tester);
     await tapKey(tester, 'start-onboarding');
     await tapText(tester, 'Get started');
@@ -90,7 +90,7 @@ void main() {
     );
   });
 
-  testWidgets('leaving on the first step asks and cancels the flow', (
+  testApp('leaving on the first step asks and cancels the flow', (
     tester,
   ) async {
     await pumpApp(tester);
@@ -113,7 +113,7 @@ void main() {
     expect(GetIt.I.hasScope('onboarding'), isFalse);
   });
 
-  testWidgets('system back on the first step asks for confirmation', (
+  testApp('system back on the first step asks for confirmation', (
     tester,
   ) async {
     await pumpApp(tester);

@@ -22,7 +22,7 @@ GoRouter createRouter() => GoRouter(
         name: onboardingScopeName,
         register: registerOnboardingScope,
         child: Builder(
-          builder: (context) => OnboardingFlowPage(
+          builder: (context) => OnboardingPage(
             onFinished: (outcome) => _finish(context, outcome),
           ),
         ),
@@ -34,7 +34,7 @@ GoRouter createRouter() => GoRouter(
         name: cardRequestScopeName,
         register: registerCardRequestScope,
         child: Builder(
-          builder: (context) => CardRequestFlowPage(
+          builder: (context) => CardRequestPage(
             onFinished: (outcome) => _finish(context, outcome),
           ),
         ),

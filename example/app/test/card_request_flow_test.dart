@@ -5,86 +5,83 @@ import 'package:get_it/get_it.dart';
 import 'test_harness.dart';
 
 void main() {
-  testWidgets(
-    'card request: back is local, Continue rewinds the backend and the '
-    'other card produces the other branch',
-    (tester) async {
-      final backend = await pumpApp(tester);
-      expect(backend.callCount, 0);
+  testApp('card request: back is local, Continue rewinds the backend and the '
+      'other card produces the other branch', (tester) async {
+    final backend = await pumpApp(tester);
+    expect(backend.callCount, 0);
 
-      await tapKey(tester, 'start-card-request');
-      expect(find.text('Choose your card'), findsOneWidget);
-      expect(backend.callLog, ['start']);
-      expect(GetIt.I.hasScope('card-request'), isTrue);
+    await tapKey(tester, 'start-card-request');
+    expect(find.text('Choose your card'), findsOneWidget);
+    expect(backend.callLog, ['start']);
+    expect(GetIt.I.hasScope('card-request'), isTrue);
 
-      // Premium: personal data, then employment.
-      await tapKey(tester, 'offer-premium');
-      await tapText(tester, 'Continue');
-      expect(find.text('About you'), findsOneWidget);
-      expect(backend.callCount, 2);
+    // Premium: personal data, then employment.
+    await tapKey(tester, 'offer-premium');
+    await tapText(tester, 'Continue');
+    expect(find.text('About you'), findsOneWidget);
+    expect(backend.callCount, 2);
 
-      await enter(tester, 'Full name', 'Ada Lovelace');
-      await enter(tester, 'Monthly income', '2500');
-      await tapText(tester, 'Continue');
-      expect(find.text('Employment'), findsOneWidget);
-      expect(backend.callCount, 3);
-      expect(backend.historyOf('flow-1'), hasLength(3));
+    await enter(tester, 'Full name', 'Ada Lovelace');
+    await enter(tester, 'Monthly income', '2500');
+    await tapText(tester, 'Continue');
+    expect(find.text('Employment'), findsOneWidget);
+    expect(backend.callCount, 3);
+    expect(backend.historyOf('flow-1'), hasLength(3));
 
-      // Back twice with the app bar button: no backend call at all.
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      expect(find.text('About you'), findsOneWidget);
-      expect(
-        tester
-            .widget<TextField>(find.widgetWithText(TextField, 'Full name'))
-            .controller!
-            .text,
-        'Ada Lovelace',
-      );
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      expect(find.text('Choose your card'), findsOneWidget);
-      expect(backend.callCount, 3);
-      expect(backend.historyOf('flow-1'), hasLength(3));
+    // Back twice with the app bar button: no backend call at all.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('About you'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.widgetWithText(TextField, 'Full name'))
+          .controller!
+          .text,
+      'Ada Lovelace',
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Choose your card'), findsOneWidget);
+    expect(backend.callCount, 3);
+    expect(backend.historyOf('flow-1'), hasLength(3));
 
-      // Change the card and continue: now the backend is called and rewinds.
-      await tapKey(tester, 'offer-standard');
-      expect(backend.callCount, 3);
-      await tapText(tester, 'Continue');
-      expect(backend.callCount, 4);
-      expect(backend.historyOf('flow-1').map((r) => r['type']), [
-        'SELECT_CARD',
-        'PERSONAL_DATA',
-      ]);
-      expect(find.text('About you'), findsOneWidget);
+    // Change the card and continue: now the backend is called and rewinds.
+    await tapKey(tester, 'offer-standard');
+    expect(backend.callCount, 3);
+    await tapText(tester, 'Continue');
+    expect(backend.callCount, 4);
+    expect(backend.historyOf('flow-1').map((r) => r['type']), [
+      'SELECT_CARD',
+      'PERSONAL_DATA',
+    ]);
+    expect(find.text('About you'), findsOneWidget);
 
-      // Standard card: no employment step, straight to the terms.
-      await enter(tester, 'Full name', 'Ada Lovelace');
-      await enter(tester, 'Monthly income', '2500');
-      await tapText(tester, 'Continue');
-      expect(find.text('Review terms'), findsOneWidget);
-      expect(find.text('Standard Card'), findsOneWidget);
+    // Standard card: no employment step, straight to the terms.
+    await enter(tester, 'Full name', 'Ada Lovelace');
+    await enter(tester, 'Monthly income', '2500');
+    await tapText(tester, 'Continue');
+    expect(find.text('Review terms'), findsOneWidget);
+    expect(find.text('Standard Card'), findsOneWidget);
 
-      await tester.tap(find.byType(Checkbox));
-      await tester.pumpAndSettle();
-      await tapText(tester, 'Submit request');
-      expect(find.text('Declined'), findsOneWidget);
-      expect(find.textContaining('3000'), findsOneWidget);
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Submit request');
+    expect(find.text('Declined'), findsOneWidget);
+    expect(find.textContaining('3000'), findsOneWidget);
 
-      await tapText(tester, 'Done');
-      expect(
-        tester.widget<Text>(find.byKey(const Key('last-outcome'))).data,
-        startsWith('Card request completed: declined'),
-      );
-      expect(
-        tester.widget<Text>(find.byKey(const Key('backend-call-count'))).data,
-        '${backend.callCount}',
-      );
-      expect(GetIt.I.hasScope('card-request'), isFalse);
-    },
-  );
+    await tapText(tester, 'Done');
+    expect(
+      tester.widget<Text>(find.byKey(const Key('last-outcome'))).data,
+      startsWith('Card request completed: declined'),
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const Key('backend-call-count'))).data,
+      '${backend.callCount}',
+    );
+    expect(GetIt.I.hasScope('card-request'), isFalse);
+  });
 
-  testWidgets('after another card is chosen the backend prefills the name', (
+  testApp('after another card is chosen the backend prefills the name', (
     tester,
   ) async {
     await pumpApp(tester);
@@ -116,7 +113,7 @@ void main() {
     expect(find.text('Employment'), findsOneWidget);
   });
 
-  testWidgets('the backend can reject the personal data', (tester) async {
+  testApp('the backend can reject the personal data', (tester) async {
     final backend = await pumpApp(tester);
     await tapKey(tester, 'start-card-request');
     await tapKey(tester, 'offer-standard');
@@ -137,9 +134,7 @@ void main() {
     expect(find.text('Review terms'), findsOneWidget);
   });
 
-  testWidgets('a failing call shows Retry and the retry succeeds', (
-    tester,
-  ) async {
+  testApp('a failing call shows Retry and the retry succeeds', (tester) async {
     final backend = await pumpApp(tester);
     await tapKey(tester, 'start-card-request');
     await tapKey(tester, 'offer-standard');
@@ -154,7 +149,7 @@ void main() {
     expect(backend.callLog, ['start', 'submit', 'submit']);
   });
 
-  testWidgets('the Continue button shows a spinner while the call runs', (
+  testApp('the Continue button shows a spinner while the call runs', (
     tester,
   ) async {
     final backend = await pumpApp(tester);
@@ -186,7 +181,7 @@ void main() {
     backend.latency = Duration.zero;
   });
 
-  testWidgets('leaving on the first step cancels the flow on the backend', (
+  testApp('leaving on the first step cancels the flow on the backend', (
     tester,
   ) async {
     final backend = await pumpApp(tester);
@@ -204,7 +199,7 @@ void main() {
     expect(backend.callLog, ['start', 'cancel']);
   });
 
-  testWidgets('a failed start offers a retry', (tester) async {
+  testApp('a failed start offers a retry', (tester) async {
     final backend = await pumpApp(tester);
     backend.failNextCall = true;
     await tapKey(tester, 'start-card-request');

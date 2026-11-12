@@ -1,5 +1,5 @@
 import 'package:card_request_data/card_request_data.dart';
-import 'package:multistep_flow_data/multistep_flow_data.dart';
+import 'package:multistep_flow_data/multistep_flow_data.dart' show JsonMap;
 import 'package:test/test.dart';
 
 void main() {
@@ -45,12 +45,14 @@ void main() {
     Future<Object?> call,
     String code, {
     required bool retryable,
+    int? status,
   }) => expectLater(
     call,
     throwsA(
-      isA<FlowTransportException>()
+      isA<BackendError>()
           .having((e) => e.code, 'code', code)
-          .having((e) => e.retryable, 'retryable', retryable),
+          .having((e) => e.retryable, 'retryable', retryable)
+          .having((e) => e.status, 'status', status ?? isA<int>()),
     ),
   );
 
@@ -190,11 +192,13 @@ void main() {
       backend.submit('nope', {'stepId': 'x', 'transactionId': tx()}),
       'FLOW_NOT_FOUND',
       retryable: false,
+      status: 404,
     );
     await expectFailure(
       submit(r, null, from: {'id': 'nope', 'type': 'SELECT_CARD'}),
       'STEP_NOT_FOUND',
       retryable: false,
+      status: 409,
     );
     await expectFailure(
       submit(r, null, stepType: 'PERSONAL_DATA'),
@@ -205,6 +209,7 @@ void main() {
       submit(r, null, command: 'skip'),
       'UNKNOWN_COMMAND',
       retryable: false,
+      status: 400,
     );
   });
 
@@ -221,7 +226,12 @@ void main() {
 
   test('failNextCall fails exactly one call with TEMPORARY_FAILURE', () async {
     backend.failNextCall = true;
-    await expectFailure(start(), 'TEMPORARY_FAILURE', retryable: true);
+    await expectFailure(
+      start(),
+      'TEMPORARY_FAILURE',
+      retryable: true,
+      status: 503,
+    );
     expect(backend.failNextCall, isFalse);
     await start();
     expect(backend.callLog, ['start', 'start']);

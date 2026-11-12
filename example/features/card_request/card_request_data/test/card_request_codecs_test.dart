@@ -1,5 +1,6 @@
 import 'package:card_request_data/card_request_data.dart';
 import 'package:card_request_domain/card_request_domain.dart';
+import 'package:dio/dio.dart';
 import 'package:multistep_flow_data/multistep_flow_data.dart';
 import 'package:test/test.dart';
 
@@ -137,8 +138,12 @@ void main() {
   });
 
   test('the gateway decodes the envelope and the result of the flow', () {
+    final dio = Dio()
+      ..httpClientAdapter = FakeCardRequestHttpAdapter(
+        FakeCardRequestBackend(latency: Duration.zero),
+      );
     final gateway = cardRequestGateway(
-      FakeCardRequestTransport(FakeCardRequestBackend(latency: Duration.zero)),
+      RetrofitFlowTransport(CardRequestApi(dio)),
     );
     final running = gateway.decodeSnapshot({
       'flowId': 'f',

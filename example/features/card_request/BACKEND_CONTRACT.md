@@ -4,8 +4,10 @@ The envelope, the calls, the rules (validation, rewind, idempotency,
 completion) and the error codes are those of
 [docs/BACKEND_GUIDE.md](../../../docs/BACKEND_GUIDE.md). This file only
 specifies what is particular to the card request flow.
-`FakeCardRequestBackend` (`card_request_data`) implements it in memory;
-`cardRequestStepCodecs()` is its client side.
+`FakeCardRequestBackend` (`card_request_data`) implements it in memory and
+`FakeCardRequestHttpAdapter` puts it behind a dio `HttpClientAdapter`;
+`CardRequestApi` (retrofit), `RetrofitFlowTransport` and
+`cardRequestStepCodecs()` (through the `*Dto` classes) are its client side.
 
 ## Base path
 
@@ -120,6 +122,6 @@ the card's `creditLimit`; otherwise declined with a `reason`.
 
 Besides the contract it has `latency` (default 500 ms, every call),
 `failNextCall` (the next call, whatever the operation, fails once with
-`TEMPORARY_FAILURE`, retryable) and `callLog`, the operations it received
+`TEMPORARY_FAILURE`, status 503, retryable) and `callLog`, the operations it received
 (`start`, `submit`, `back`, `cancel`). `back` is implemented for completeness;
 the app keeps the history and never calls it.

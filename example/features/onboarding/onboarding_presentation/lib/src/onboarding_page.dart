@@ -5,76 +5,76 @@ import 'package:multistep_flow_domain/multistep_flow_domain.dart';
 import 'package:multistep_flow_presentation/multistep_flow_presentation.dart';
 import 'package:onboarding_domain/onboarding_domain.dart';
 
-import 'onboarding_flow_cubit.dart';
-import 'step_cubits.dart';
+import 'onboarding_bloc.dart';
+import 'step_blocs.dart';
 import 'steps/choose_passcode_view.dart';
 import 'steps/confirm_passcode_view.dart';
 import 'steps/enter_name_view.dart';
 import 'steps/summary_view.dart';
 import 'steps/welcome_view.dart';
 
-/// The whole onboarding flow as one widget.
+/// The whole onboarding as one widget.
 ///
-/// Expects the flow and the cubit factories in `GetIt.I` (a scope per running
-/// flow, set up by the app). [onFinished] is called once with
+/// Expects its use cases and blocs in `GetIt.I` (a scope per running
+/// onboarding, set up by the app). [onFinished] is called once with
 /// `FlowCompleted` or `FlowCancelled`.
-class OnboardingFlowPage extends StatelessWidget {
-  const OnboardingFlowPage({super.key, required this.onFinished});
+class OnboardingPage extends StatelessWidget {
+  const OnboardingPage({super.key, required this.onFinished});
 
   final void Function(FlowOutcome outcome) onFinished;
 
   @override
-  Widget build(BuildContext context) => BlocProvider<OnboardingFlowCubit>(
-    create: (_) => GetIt.I<OnboardingFlowCubit>()..startFlow(),
-    child: _OnboardingFlowView(onFinished: onFinished),
+  Widget build(BuildContext context) => BlocProvider<OnboardingBloc>(
+    create: (_) => GetIt.I<OnboardingBloc>()..add(const FlowStartRequested()),
+    child: _OnboardingView(onFinished: onFinished),
   );
 }
 
-class _OnboardingFlowView extends StatelessWidget {
-  const _OnboardingFlowView({required this.onFinished});
+class _OnboardingView extends StatelessWidget {
+  const _OnboardingView({required this.onFinished});
 
   final void Function(FlowOutcome outcome) onFinished;
 
   @override
   Widget build(BuildContext context) {
-    final flow = GetIt.I<OnboardingFlow>();
     return MultiBlocListener(
       listeners: [
-        BlocListener<OnboardingFlowCubit, FlowStatus>(
+        BlocListener<OnboardingBloc, FlowStatusState>(
           listenWhen: (previous, current) =>
               previous.outcome == null && current.outcome != null,
-          listener: (context, status) => onFinished(status.outcome!),
+          listener: (context, state) => onFinished(state.outcome!),
         ),
-        BlocListener<OnboardingFlowCubit, FlowStatus>(
+        BlocListener<OnboardingBloc, FlowStatusState>(
           listenWhen: (previous, current) =>
               current.error != null &&
               !identical(previous.error, current.error),
-          listener: (context, status) => _showError(context, status.error!),
+          listener: (context, state) => _showError(context, state.error!),
         ),
       ],
-      child: FlowNavigator<AnyOnboardingStep>(
-        flow: flow,
+      child: FlowNavigator<AnyOnboardingStep>.useCases(
+        navigation: GetIt.I<ObserveOnboardingNavigation>(),
+        onBack: GetIt.I<GoBackInOnboarding>().call,
         // Asked on the first step, where there is nothing to go back to.
         onExit: () => _confirmLeave(context),
         stepBuilder: (context, type) => switch (type) {
-          Welcome() => BlocProvider<WelcomeCubit>(
-            create: (_) => GetIt.I<WelcomeCubit>(),
+          Welcome() => BlocProvider<WelcomeBloc>(
+            create: (_) => GetIt.I<WelcomeBloc>(),
             child: WelcomeView(onClose: () => _confirmLeave(context)),
           ),
-          EnterName() => BlocProvider<EnterNameCubit>(
-            create: (_) => GetIt.I<EnterNameCubit>(),
+          EnterName() => BlocProvider<EnterNameBloc>(
+            create: (_) => GetIt.I<EnterNameBloc>(),
             child: const EnterNameView(),
           ),
-          ChoosePasscode() => BlocProvider<ChoosePasscodeCubit>(
-            create: (_) => GetIt.I<ChoosePasscodeCubit>(),
+          ChoosePasscode() => BlocProvider<ChoosePasscodeBloc>(
+            create: (_) => GetIt.I<ChoosePasscodeBloc>(),
             child: const ChoosePasscodeView(),
           ),
-          ConfirmPasscode() => BlocProvider<ConfirmPasscodeCubit>(
-            create: (_) => GetIt.I<ConfirmPasscodeCubit>(),
+          ConfirmPasscode() => BlocProvider<ConfirmPasscodeBloc>(
+            create: (_) => GetIt.I<ConfirmPasscodeBloc>(),
             child: const ConfirmPasscodeView(),
           ),
-          Summary() => BlocProvider<SummaryCubit>(
-            create: (_) => GetIt.I<SummaryCubit>(),
+          Summary() => BlocProvider<SummaryBloc>(
+            create: (_) => GetIt.I<SummaryBloc>(),
             child: const SummaryView(),
           ),
         },
@@ -84,7 +84,7 @@ class _OnboardingFlowView extends StatelessWidget {
 }
 
 Future<void> _confirmLeave(BuildContext context) async {
-  final cubit = context.read<OnboardingFlowCubit>();
+  final bloc = context.read<OnboardingBloc>();
   final leave = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
@@ -102,11 +102,11 @@ Future<void> _confirmLeave(BuildContext context) async {
       ],
     ),
   );
-  if (leave ?? false) await cubit.cancel();
+  if (leave ?? false) bloc.add(const OnboardingLeft());
 }
 
 void _showError(BuildContext context, ActionError error) {
-  final cubit = context.read<OnboardingFlowCubit>();
+  final bloc = context.read<OnboardingBloc>();
   final messenger = ScaffoldMessenger.of(context);
   messenger.hideCurrentSnackBar();
   final retry = error.retryAllowed;
@@ -116,14 +116,16 @@ void _showError(BuildContext context, ActionError error) {
           content: Text(_describe(error.error)),
           action: SnackBarAction(
             label: retry ? 'Retry' : 'OK',
-            onPressed: retry ? cubit.retry : cubit.dismissError,
+            onPressed: () => bloc.add(
+              retry ? const FlowRetryRequested() : FlowErrorDismissed(error),
+            ),
           ),
         ),
       )
       .closed
       .then((_) {
         // Only forget this error, not a newer one shown by another snack bar.
-        if (!cubit.isClosed) cubit.dismissError(error);
+        if (!bloc.isClosed) bloc.add(FlowErrorDismissed(error));
       });
 }
 

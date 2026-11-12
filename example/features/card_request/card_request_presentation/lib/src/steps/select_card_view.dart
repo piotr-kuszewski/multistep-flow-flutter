@@ -1,9 +1,9 @@
 import 'package:card_request_domain/card_request_domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:multistep_flow_presentation/multistep_flow_presentation.dart';
+import 'package:multistep_flow_domain/multistep_flow_domain.dart';
 
-import '../step_cubits.dart';
+import '../step_blocs.dart';
 import '../widgets/busy_button.dart';
 import '../widgets/money.dart';
 import '../widgets/step_scaffold.dart';
@@ -16,10 +16,10 @@ class SelectCardView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cubit = context.read<SelectCardCubit>();
+    final bloc = context.read<SelectCardBloc>();
     return BlocBuilder<
-      SelectCardCubit,
-      FlowStepState<List<CardOffer>, String?, void>
+      SelectCardBloc,
+      StepSnapshot<List<CardOffer>, String?, void>
     >(
       builder: (context, state) {
         final selected = state.userInput;
@@ -45,7 +45,7 @@ class SelectCardView extends StatelessWidget {
                   ),
                   child: ListTile(
                     enabled: state.isEnabled,
-                    onTap: () => cubit.select(offer.id),
+                    onTap: () => bloc.add(OfferSelected(offer.id)),
                     contentPadding: const EdgeInsets.all(16),
                     title: Text(offer.name),
                     subtitle: Text(
@@ -66,7 +66,9 @@ class SelectCardView extends StatelessWidget {
           action: BusyButton(
             label: 'Continue',
             busy: state.isBusy,
-            onPressed: selected == null ? null : cubit.continuePressed,
+            onPressed: selected == null
+                ? null
+                : () => bloc.add(const SelectCardContinuePressed()),
           ),
         );
       },

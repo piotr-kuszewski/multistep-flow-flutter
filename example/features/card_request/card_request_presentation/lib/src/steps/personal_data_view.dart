@@ -2,9 +2,9 @@ import 'package:card_request_domain/card_request_domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:multistep_flow_presentation/multistep_flow_presentation.dart';
+import 'package:multistep_flow_domain/multistep_flow_domain.dart';
 
-import '../step_cubits.dart';
+import '../step_blocs.dart';
 import '../widgets/busy_button.dart';
 import '../widgets/step_scaffold.dart';
 import '../widgets/step_text_field.dart';
@@ -14,11 +14,11 @@ class PersonalDataView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cubit = context.read<PersonalDataCubit>();
-    final initial = cubit.state.userInput;
+    final bloc = context.read<PersonalDataBloc>();
+    final initial = bloc.state.userInput;
     return BlocBuilder<
-      PersonalDataCubit,
-      FlowStepState<void, PersonalDataInput, PersonalDataErrors>
+      PersonalDataBloc,
+      StepSnapshot<void, PersonalDataInput, PersonalDataErrors>
     >(
       builder: (context, state) {
         final errors = state.validationResult;
@@ -27,7 +27,7 @@ class PersonalDataView extends StatelessWidget {
         final canContinue =
             PersonalDataRules.check(state.userInput).isEmpty && errors.isEmpty;
         void submit() {
-          if (canContinue) cubit.continuePressed();
+          if (canContinue) bloc.add(const PersonalDataContinuePressed());
         }
 
         return StepScaffold(
@@ -40,7 +40,7 @@ class PersonalDataView extends StatelessWidget {
                 label: 'Full name',
                 enabled: state.isEnabled,
                 errorText: errors.fullName,
-                onChanged: cubit.fullNameChanged,
+                onChanged: (value) => bloc.add(FullNameChanged(value)),
               ),
               const SizedBox(height: 16),
               StepTextField(
@@ -53,7 +53,7 @@ class PersonalDataView extends StatelessWidget {
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 errorText: errors.monthlyIncome,
                 onChanged: (value) =>
-                    cubit.monthlyIncomeChanged(int.tryParse(value) ?? 0),
+                    bloc.add(MonthlyIncomeChanged(int.tryParse(value) ?? 0)),
                 onSubmitted: submit,
               ),
             ],

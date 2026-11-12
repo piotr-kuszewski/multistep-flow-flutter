@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:multistep_flow_presentation/multistep_flow_presentation.dart';
+import 'package:multistep_flow_domain/multistep_flow_domain.dart';
 import 'package:onboarding_domain/onboarding_domain.dart';
 
-import '../step_cubits.dart';
+import '../step_blocs.dart';
 import '../widgets/busy_button.dart';
 import '../widgets/step_scaffold.dart';
 import '../widgets/step_text_field.dart';
@@ -14,17 +14,17 @@ class ChoosePasscodeView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cubit = context.read<ChoosePasscodeCubit>();
-    final initial = cubit.state.userInput;
+    final bloc = context.read<ChoosePasscodeBloc>();
+    final initial = bloc.state.userInput;
     return BlocBuilder<
-      ChoosePasscodeCubit,
-      FlowStepState<void, String, PasscodeError?>
+      ChoosePasscodeBloc,
+      StepSnapshot<void, String, PasscodeError?>
     >(
       builder: (context, state) {
         final valid = state.validationResult == null;
         final showError = !valid && state.userInput.isNotEmpty;
         void submit() {
-          if (valid) cubit.continuePressed();
+          if (valid) bloc.add(const PasscodeContinuePressed());
         }
 
         return StepScaffold(
@@ -49,7 +49,7 @@ class ChoosePasscodeView extends StatelessWidget {
                   LengthLimitingTextInputFormatter(4),
                 ],
                 errorText: showError ? 'Use exactly 4 digits' : null,
-                onChanged: cubit.passcodeChanged,
+                onChanged: (value) => bloc.add(PasscodeChanged(value)),
                 onSubmitted: submit,
               ),
             ],

@@ -2,9 +2,9 @@ import 'package:card_request_domain/card_request_domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:multistep_flow_presentation/multistep_flow_presentation.dart';
+import 'package:multistep_flow_domain/multistep_flow_domain.dart';
 
-import '../step_cubits.dart';
+import '../step_blocs.dart';
 import '../widgets/busy_button.dart';
 import '../widgets/step_scaffold.dart';
 import '../widgets/step_text_field.dart';
@@ -15,17 +15,17 @@ class EmploymentView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cubit = context.read<EmploymentCubit>();
-    final initial = cubit.state.userInput;
+    final bloc = context.read<EmploymentBloc>();
+    final initial = bloc.state.userInput;
     return BlocBuilder<
-      EmploymentCubit,
-      FlowStepState<void, EmploymentInput, String?>
+      EmploymentBloc,
+      StepSnapshot<void, EmploymentInput, String?>
     >(
       builder: (context, state) {
         final input = state.userInput;
         final canContinue = EmploymentRules.employerError(input) == null;
         void submit() {
-          if (canContinue) cubit.continuePressed();
+          if (canContinue) bloc.add(const EmploymentContinuePressed());
         }
 
         return StepScaffold(
@@ -45,7 +45,7 @@ class EmploymentView extends StatelessWidget {
                 errorText: input.employer.isNotEmpty
                     ? state.validationResult
                     : null,
-                onChanged: cubit.employerChanged,
+                onChanged: (value) => bloc.add(EmployerChanged(value)),
               ),
               const SizedBox(height: 16),
               StepTextField(
@@ -57,7 +57,7 @@ class EmploymentView extends StatelessWidget {
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 onChanged: (value) =>
-                    cubit.yearsEmployedChanged(int.tryParse(value) ?? 0),
+                    bloc.add(YearsEmployedChanged(int.tryParse(value) ?? 0)),
                 onSubmitted: submit,
               ),
             ],

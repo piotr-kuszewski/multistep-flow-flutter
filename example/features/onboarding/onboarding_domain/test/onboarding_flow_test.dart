@@ -21,143 +21,220 @@ class _Repository implements ProfileRepository {
   }
 }
 
+Future<void> pumpEvents() =>
+    Future<void>.delayed(const Duration(milliseconds: 1));
+
+/// Drives the flow only through the use cases of the feature. The flow object
+/// is created here, as the app's dependency injection does, and handed to
+/// the use cases; the tests never call it directly.
 void main() {
-  late OnboardingFlow flow;
   late _Repository repository;
+  late StartOnboarding start;
   late ContinueOnboarding next;
+  late GoBackInOnboarding back;
+  late CancelOnboarding cancel;
+  late ObserveOnboardingStatus status;
+  late ObserveOnboardingNavigation navigation;
+  late RetryOnboardingAction retry;
+  late DismissOnboardingError dismiss;
+  late ObserveEnterName name;
+  late UpdateEnterNameInput updateName;
+  late ObserveChoosePasscode passcode;
+  late UpdateChoosePasscodeInput updatePasscode;
+  late ObserveConfirmPasscode confirm;
+  late UpdateConfirmPasscodeInput updateConfirm;
+  late ObserveSummary summary;
 
   setUp(() async {
-    flow = OnboardingFlow();
+    final flow = OnboardingFlow();
     repository = _Repository();
-    next = ContinueOnboarding(repository);
-    await StartOnboarding(flow)();
+    start = StartOnboarding(flow);
+    next = ContinueOnboarding(flow, repository);
+    back = GoBackInOnboarding(flow);
+    cancel = CancelOnboarding(flow);
+    status = ObserveOnboardingStatus(flow);
+    navigation = ObserveOnboardingNavigation(flow);
+    retry = RetryOnboardingAction(flow);
+    dismiss = DismissOnboardingError(flow);
+    name = ObserveEnterName(flow);
+    updateName = UpdateEnterNameInput(flow);
+    passcode = ObserveChoosePasscode(flow);
+    updatePasscode = UpdateChoosePasscodeInput(flow);
+    confirm = ObserveConfirmPasscode(flow);
+    updateConfirm = UpdateConfirmPasscodeInput(flow);
+    summary = ObserveSummary(flow);
+    await start();
   });
 
-  Future<ActionResult> proceed() => flow.perform(next);
+  List<AnyStepType> stack() => navigation.current.stack;
 
-  List<AnyStepType> history() => [
-    for (final step in flow.state.history) step.type,
-  ];
-
-  Future<void> reachConfirm({String name = 'Ada', String code = '1234'}) async {
-    await proceed();
-    flow.updateUserInput(const EnterName(), (_) => name);
-    await proceed();
-    flow.updateUserInput(const ChoosePasscode(), (_) => code);
-    await proceed();
+  Future<void> reachConfirm({String who = 'Ada', String code = '1234'}) async {
+    await next();
+    updateName((_) => who);
+    await next();
+    updatePasscode((_) => code);
+    await next();
   }
 
-  test('starts at Welcome', () {
-    expect(flow.state.currentType, const Welcome());
-    expect(flow.state.canGoBack, isFalse);
+  test('starts at Welcome and reports it as started', () {
+    expect(stack(), [const Welcome()]);
+    expect(status.current.isStarted, isTrue);
+    expect(status.current.isBusy, isFalse);
   });
 
   test('happy path ends the flow with the name', () async {
-    final outcomes = <FlowOutcome>[];
-    flow.outcomes.listen(outcomes.add);
+    final statuses = <FlowStatus>[];
+    final subscription = status().listen(statuses.add);
 
     await reachConfirm();
-    expect(flow.state.currentType, const ConfirmPasscode());
-    flow.updateUserInput(const ConfirmPasscode(), (_) => '1234');
-    await proceed();
+    expect(stack().last, const ConfirmPasscode());
+    updateConfirm((_) => '1234');
+    expect(confirm.current.validationResult, isTrue);
+    await next();
 
-    expect(flow.state.currentType, const Summary());
-    expect(const Summary().of(flow.state.currentStep)!.payload, 'Ada');
+    expect(stack(), [const Summary()]);
+    expect(summary.current.payload, 'Ada');
     expect(repository.saved, [(name: 'Ada', passcode: '1234')]);
 
-    final result = await proceed();
+    final result = await next();
     expect(result, isA<ActionCompleted>());
-    await Future<void>.delayed(Duration.zero);
-    expect(outcomes.single, isA<FlowCompleted>());
-    expect(
-      (outcomes.single as FlowCompleted).result,
-      const OnboardingResult('Ada'),
-    );
-    expect(flow.isStarted, isFalse);
+    await pumpEvents();
+    await subscription.cancel();
+
+    final outcome = statuses.last.outcome;
+    expect(outcome, isA<FlowCompleted>());
+    expect((outcome! as FlowCompleted).result, const OnboardingResult('Ada'));
+    expect(status.current.isStarted, isFalse);
+    expect(stack(), isEmpty);
   });
 
   test('invalid input does not advance', () async {
-    await proceed();
-    expect(flow.state.currentType, const EnterName());
+    await next();
+    expect(stack().last, const EnterName());
+    await next();
+    expect(stack().last, const EnterName());
 
-    await proceed();
-    expect(flow.state.currentType, const EnterName());
+    updateName((_) => ' a ');
+    expect(name.current.validationResult, NameError.tooShort);
+    await next();
+    expect(stack().last, const EnterName());
 
-    flow.updateUserInput(const EnterName(), (_) => ' a ');
-    expect(
-      const EnterName().of(flow.state.currentStep)!.validationResult,
-      NameError.tooShort,
-    );
-    await proceed();
-    expect(flow.state.currentType, const EnterName());
+    updateName((_) => 'Al');
+    await next();
+    expect(stack().last, const ChoosePasscode());
 
-    flow.updateUserInput(const EnterName(), (_) => 'Al');
-    await proceed();
-    expect(flow.state.currentType, const ChoosePasscode());
-
-    flow.updateUserInput(const ChoosePasscode(), (_) => '12a4');
-    await proceed();
-    expect(flow.state.currentType, const ChoosePasscode());
-    flow.updateUserInput(const ChoosePasscode(), (_) => '12345');
-    await proceed();
-    expect(flow.state.currentType, const ChoosePasscode());
-    flow.updateUserInput(const ChoosePasscode(), (_) => '1234');
-    await proceed();
-    expect(flow.state.currentType, const ConfirmPasscode());
+    updatePasscode((_) => '12a4');
+    await next();
+    expect(stack().last, const ChoosePasscode());
+    updatePasscode((_) => '12345');
+    await next();
+    expect(stack().last, const ChoosePasscode());
+    updatePasscode((_) => '1234');
+    expect(passcode.current.validationResult, isNull);
+    await next();
+    expect(stack().last, const ConfirmPasscode());
   });
 
   test('a confirmation that differs does not advance', () async {
     await reachConfirm();
-    flow.updateUserInput(const ConfirmPasscode(), (_) => '1235');
-    expect(
-      const ConfirmPasscode().of(flow.state.currentStep)!.validationResult,
-      isFalse,
-    );
-    await proceed();
-    expect(flow.state.currentType, const ConfirmPasscode());
+    updateConfirm((_) => '1235');
+    expect(confirm.current.validationResult, isFalse);
+    await next();
+    expect(stack().last, const ConfirmPasscode());
     expect(repository.attempts, 0);
 
-    flow.updateUserInput(const ConfirmPasscode(), (_) => '1234');
-    expect(
-      const ConfirmPasscode().of(flow.state.currentStep)!.validationResult,
-      isTrue,
-    );
-    await proceed();
-    expect(flow.state.currentType, const Summary());
+    updateConfirm((_) => '1234');
+    expect(confirm.current.validationResult, isTrue);
+    await next();
+    expect(stack().last, const Summary());
   });
 
-  test('a save failure is retried with flow.retry()', () async {
+  test('a save failure is retried with the retry use case', () async {
     repository.failures = 1;
     await reachConfirm();
-    flow.updateUserInput(const ConfirmPasscode(), (_) => '1234');
+    updateConfirm((_) => '1234');
 
-    final failed = await proceed();
+    final failed = await next();
     expect(failed, isA<ActionFailed>());
-    expect(flow.state.error!.error, isA<ProfileSaveException>());
-    expect(flow.state.error!.retryAllowed, isTrue);
-    expect(flow.state.currentType, const ConfirmPasscode());
+    final error = status.current.error!;
+    expect(error.error, isA<ProfileSaveException>());
+    expect(error.retryAllowed, isTrue);
+    expect(stack().last, const ConfirmPasscode());
 
-    final retried = await flow.retry();
+    final retried = await retry();
     expect(retried, isA<ActionCompleted>());
-    expect(flow.state.error, isNull);
-    expect(flow.state.currentType, const Summary());
+    expect(status.current.error, isNull);
+    expect(stack().last, const Summary());
     expect(repository.saved, hasLength(1));
   });
 
+  test(
+    'retry does nothing without an error; dismiss removes an error',
+    () async {
+      expect(await retry(), isNull);
+
+      repository.failures = 1;
+      await reachConfirm();
+      updateConfirm((_) => '1234');
+      await next();
+      final error = status.current.error!;
+
+      dismiss(); // a matching error is removed
+      expect(status.current.error, isNull);
+      expect(await retry(), isNull);
+      expect(error.retryAllowed, isTrue);
+    },
+  );
+
+  test('dismiss leaves a newer error alone', () async {
+    repository.failures = 2;
+    await reachConfirm();
+    updateConfirm((_) => '1234');
+    await next();
+    final first = status.current.error!;
+    await retry();
+    final second = status.current.error!;
+    expect(identical(first, second), isFalse);
+
+    dismiss(first);
+    expect(status.current.error, same(second));
+    dismiss(second);
+    expect(status.current.error, isNull);
+  });
+
   test('going back is local and keeps earlier input', () async {
-    await reachConfirm(name: 'Grace');
-    await flow.run((scope) async => scope.goBack());
-    await flow.run((scope) async => scope.goBack());
-    expect(flow.state.currentType, const EnterName());
-    expect(const EnterName().of(flow.state.currentStep)!.userInput, 'Grace');
+    await reachConfirm(who: 'Grace');
+    await back();
+    await back();
+    expect(stack(), [const Welcome(), const EnterName()]);
+    expect(name.current.userInput, 'Grace');
+    expect(name.current.isCurrent, isTrue);
     expect(repository.attempts, 0);
+  });
+
+  test('a step left behind is reported as not current', () async {
+    await next();
+    updateName((_) => 'Grace');
+    await next();
+    final snapshot = name.current;
+    expect(snapshot.isCurrent, isFalse);
+    expect(snapshot.userInput, 'Grace');
   });
 
   test('history is [Summary] after saving', () async {
     await reachConfirm();
-    flow.updateUserInput(const ConfirmPasscode(), (_) => '1234');
-    await proceed();
-    expect(history(), [const Summary()]);
-    expect(flow.state.canGoBack, isFalse);
+    updateConfirm((_) => '1234');
+    await next();
+    expect(stack(), [const Summary()]);
+  });
+
+  test('cancel ends the run as cancelled', () async {
+    final statuses = <FlowStatus>[];
+    final subscription = status().listen(statuses.add);
+    await cancel();
+    await pumpEvents();
+    await subscription.cancel();
+    expect(statuses.last.outcome, isA<FlowCancelled>());
+    expect(status.current.isStarted, isFalse);
   });
 }

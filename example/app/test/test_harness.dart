@@ -6,6 +6,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 
+/// A widget test that unmounts the app before it ends. Dropping a card
+/// request scope that is still running sends the cancel call through dio,
+/// which schedules a timer; it has to run while the test is still active.
+void testApp(
+  String description,
+  Future<void> Function(WidgetTester tester) body,
+) {
+  testWidgets(description, (tester) async {
+    await body(tester);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+}
+
 /// Registers the app-lifetime dependencies without any latency and shows the
 /// app.
 Future<FakeCardRequestBackend> pumpApp(WidgetTester tester) async {

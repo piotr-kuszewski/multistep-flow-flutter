@@ -5,3 +5,4 @@
 library;
 
 export 'src/core.dart';
+export 'src/use_cases.dart';

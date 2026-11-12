@@ -1,9 +1,9 @@
 import 'package:card_request_domain/card_request_domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:multistep_flow_presentation/multistep_flow_presentation.dart';
+import 'package:multistep_flow_domain/multistep_flow_domain.dart';
 
-import '../step_cubits.dart';
+import '../step_blocs.dart';
 import '../widgets/busy_button.dart';
 import '../widgets/money.dart';
 import '../widgets/step_scaffold.dart';
@@ -13,11 +13,8 @@ class ReviewTermsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cubit = context.read<ReviewTermsCubit>();
-    return BlocBuilder<
-      ReviewTermsCubit,
-      FlowStepState<TermsSummary, bool, void>
-    >(
+    final bloc = context.read<ReviewTermsBloc>();
+    return BlocBuilder<ReviewTermsBloc, StepSnapshot<TermsSummary, bool, void>>(
       builder: (context, state) {
         final terms = state.payload;
         final accepted = state.userInput;
@@ -47,7 +44,7 @@ class ReviewTermsView extends StatelessWidget {
                 controlAffinity: ListTileControlAffinity.leading,
                 value: accepted,
                 onChanged: state.isEnabled
-                    ? (value) => cubit.acceptedChanged(value ?? false)
+                    ? (value) => bloc.add(TermsAcceptedChanged(value ?? false))
                     : null,
                 title: const Text('I accept the terms and conditions'),
               ),
@@ -56,7 +53,9 @@ class ReviewTermsView extends StatelessWidget {
           action: BusyButton(
             label: 'Submit request',
             busy: state.isBusy,
-            onPressed: accepted ? cubit.continuePressed : null,
+            onPressed: accepted
+                ? () => bloc.add(const ReviewTermsContinuePressed())
+                : null,
           ),
         );
       },

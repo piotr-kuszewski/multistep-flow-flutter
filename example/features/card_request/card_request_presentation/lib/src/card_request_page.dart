@@ -3,84 +3,82 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
 import 'package:multistep_flow_domain/multistep_flow_domain.dart';
-import 'package:multistep_flow_domain/remote.dart';
+import 'package:multistep_flow_domain/remote.dart' show RemoteFlowException;
 import 'package:multistep_flow_presentation/multistep_flow_presentation.dart';
 
-import 'card_request_flow_cubit.dart';
-import 'step_cubits.dart';
+import 'card_request_bloc.dart';
+import 'step_blocs.dart';
 import 'steps/decision_view.dart';
 import 'steps/employment_view.dart';
 import 'steps/personal_data_view.dart';
 import 'steps/review_terms_view.dart';
 import 'steps/select_card_view.dart';
 
-/// The whole card request flow as one widget.
+/// The whole card request as one widget.
 ///
-/// Expects the flow, the driver and the cubit factories in `GetIt.I` (a scope
-/// per running flow, set up by the app). [onFinished] is called once with
+/// Expects its use cases and blocs in `GetIt.I` (a scope per running
+/// request, set up by the app). [onFinished] is called once with
 /// `FlowCompleted` (result: `CardDecision`) or `FlowCancelled`.
-class CardRequestFlowPage extends StatelessWidget {
-  const CardRequestFlowPage({super.key, required this.onFinished});
+class CardRequestPage extends StatelessWidget {
+  const CardRequestPage({super.key, required this.onFinished});
 
   final void Function(FlowOutcome outcome) onFinished;
 
   @override
-  Widget build(BuildContext context) => BlocProvider<CardRequestFlowCubit>(
-    create: (_) => GetIt.I<CardRequestFlowCubit>()..startFlow(),
-    child: _CardRequestFlowView(onFinished: onFinished),
+  Widget build(BuildContext context) => BlocProvider<CardRequestBloc>(
+    create: (_) => GetIt.I<CardRequestBloc>()..add(const FlowStartRequested()),
+    child: _CardRequestView(onFinished: onFinished),
   );
 }
 
-class _CardRequestFlowView extends StatelessWidget {
-  const _CardRequestFlowView({required this.onFinished});
+class _CardRequestView extends StatelessWidget {
+  const _CardRequestView({required this.onFinished});
 
   final void Function(FlowOutcome outcome) onFinished;
 
   @override
   Widget build(BuildContext context) {
-    final flow = GetIt.I<CardRequestFlow>();
-    final driver = GetIt.I<CardRequestDriver>();
     return MultiBlocListener(
       listeners: [
-        BlocListener<CardRequestFlowCubit, FlowStatus>(
+        BlocListener<CardRequestBloc, FlowStatusState>(
           listenWhen: (previous, current) =>
               previous.outcome == null && current.outcome != null,
-          listener: (context, status) => onFinished(status.outcome!),
+          listener: (context, state) => onFinished(state.outcome!),
         ),
-        BlocListener<CardRequestFlowCubit, FlowStatus>(
+        BlocListener<CardRequestBloc, FlowStatusState>(
           listenWhen: (previous, current) =>
               current.error != null &&
               !identical(previous.error, current.error),
-          listener: (context, status) => _showError(context, status.error!),
+          listener: (context, state) => _showError(context, state.error!),
         ),
       ],
-      child: FlowNavigator<AnyCardRequestStep>(
-        flow: flow,
+      child: FlowNavigator<AnyCardRequestStep>.useCases(
+        navigation: GetIt.I<ObserveCardRequestNavigation>(),
+        // Going back is local; the backend learns about it on Continue.
+        onBack: GetIt.I<GoBackInCardRequest>().call,
         // Asked on the first step, where there is nothing to go back to.
         onExit: () => _confirmLeave(context),
-        // Going back is local; the backend learns about it on Continue.
-        onBack: driver.back,
         notStartedBuilder: (context) =>
             _NotStarted(onClose: () => _confirmLeave(context)),
         stepBuilder: (context, type) => switch (type) {
-          SelectCard() => BlocProvider<SelectCardCubit>(
-            create: (_) => GetIt.I<SelectCardCubit>(),
+          SelectCard() => BlocProvider<SelectCardBloc>(
+            create: (_) => GetIt.I<SelectCardBloc>(),
             child: SelectCardView(onClose: () => _confirmLeave(context)),
           ),
-          PersonalData() => BlocProvider<PersonalDataCubit>(
-            create: (_) => GetIt.I<PersonalDataCubit>(),
+          PersonalData() => BlocProvider<PersonalDataBloc>(
+            create: (_) => GetIt.I<PersonalDataBloc>(),
             child: const PersonalDataView(),
           ),
-          EmploymentDetails() => BlocProvider<EmploymentCubit>(
-            create: (_) => GetIt.I<EmploymentCubit>(),
+          EmploymentDetails() => BlocProvider<EmploymentBloc>(
+            create: (_) => GetIt.I<EmploymentBloc>(),
             child: const EmploymentView(),
           ),
-          ReviewTerms() => BlocProvider<ReviewTermsCubit>(
-            create: (_) => GetIt.I<ReviewTermsCubit>(),
+          ReviewTerms() => BlocProvider<ReviewTermsBloc>(
+            create: (_) => GetIt.I<ReviewTermsBloc>(),
             child: const ReviewTermsView(),
           ),
-          Decision() => BlocProvider<DecisionCubit>(
-            create: (_) => GetIt.I<DecisionCubit>(),
+          Decision() => BlocProvider<DecisionBloc>(
+            create: (_) => GetIt.I<DecisionBloc>(),
             child: const DecisionView(),
           ),
         },
@@ -97,7 +95,7 @@ class _NotStarted extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cubit = context.read<CardRequestFlowCubit>();
+    final bloc = context.read<CardRequestBloc>();
     return Scaffold(
       appBar: AppBar(
         title: const Text('Card request'),
@@ -108,10 +106,12 @@ class _NotStarted extends StatelessWidget {
         ),
       ),
       body: Center(
-        child: BlocBuilder<CardRequestFlowCubit, FlowStatus>(
+        child: BlocBuilder<CardRequestBloc, FlowStatusState>(
           buildWhen: (previous, current) =>
+              previous.isStarting != current.isStarting ||
               !identical(previous.startError, current.startError),
-          builder: (context, status) => status.startError == null
+          builder: (context, state) =>
+              state.startError == null || state.isStarting
               ? const CircularProgressIndicator()
               : Padding(
                   padding: const EdgeInsets.all(24),
@@ -125,7 +125,7 @@ class _NotStarted extends StatelessWidget {
                       ),
                       const SizedBox(height: 16),
                       FilledButton(
-                        onPressed: cubit.retry,
+                        onPressed: () => bloc.add(const FlowRetryRequested()),
                         child: const Text('Retry'),
                       ),
                     ],
@@ -138,7 +138,7 @@ class _NotStarted extends StatelessWidget {
 }
 
 Future<void> _confirmLeave(BuildContext context) async {
-  final cubit = context.read<CardRequestFlowCubit>();
+  final bloc = context.read<CardRequestBloc>();
   final leave = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
@@ -156,11 +156,11 @@ Future<void> _confirmLeave(BuildContext context) async {
       ],
     ),
   );
-  if (leave ?? false) await cubit.cancel();
+  if (leave ?? false) bloc.add(const CardRequestLeft());
 }
 
 void _showError(BuildContext context, ActionError error) {
-  final cubit = context.read<CardRequestFlowCubit>();
+  final bloc = context.read<CardRequestBloc>();
   final messenger = ScaffoldMessenger.of(context);
   messenger.hideCurrentSnackBar();
   final retry = error.retryAllowed;
@@ -170,14 +170,16 @@ void _showError(BuildContext context, ActionError error) {
           content: Text(_describe(error)),
           action: SnackBarAction(
             label: retry ? 'Retry' : 'OK',
-            onPressed: retry ? cubit.retry : cubit.dismissError,
+            onPressed: () => bloc.add(
+              retry ? const FlowRetryRequested() : FlowErrorDismissed(error),
+            ),
           ),
         ),
       )
       .closed
       .then((_) {
         // Only forget this error, not a newer one shown by another snack bar.
-        if (!cubit.isClosed) cubit.dismissError(error);
+        if (!bloc.isClosed) bloc.add(FlowErrorDismissed(error));
       });
 }
 
