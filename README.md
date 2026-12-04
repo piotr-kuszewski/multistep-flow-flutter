@@ -268,3 +268,7 @@ flutter analyze
 
 Run `dart test` in the pure Dart packages and `flutter test` in
 `packages/multistep_flow_presentation` and `example/app`.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
